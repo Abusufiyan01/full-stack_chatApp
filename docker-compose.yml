@@ -1,0 +1,59 @@
+services:
+  mongo:
+
+    image: mongo:8
+    container_name: chatapp-mongo-db
+    volumes:
+      - chatapp-mongo-data:/data/db
+    restart: unless-stopped
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_INITDB_ROOT_USERNAME}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_INITDB_ROOT_PASSWORD}
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+  
+  backend:
+
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+
+    image: chatapp-backend:v1
+
+    healthcheck:
+      test: ["CMD","wget", "--spider","-q","-T","3","http://localhost:5001/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+    container_name: chatapp-backend
+
+    ports: 
+      - "5001:5001"
+
+    restart: unless-stopped
+
+    env_file: .env
+
+    depends_on: 
+      mongo:
+        condition: service_healthy
+  
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    image: chatapp-frontend:v1
+    container_name: chatapp-frontend
+    ports:
+      - "8081:80"
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+
+volumes: 
+  chatapp-mongo-data:
