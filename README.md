@@ -1,4 +1,4 @@
-# ChatApp DevOps Project
+# ChatApp DevOps Projects 
  
 An end-to-end DevOps portfolio project built around an existing full-stack real-time chat application. The focus is not the application itself but everything around it: containerization, orchestration, CI/CD, infrastructure as code, security scanning and monitoring.
  
