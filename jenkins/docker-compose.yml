@@ -1,0 +1,22 @@
+services:
+  jenkins:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: custom-jenkins:test
+    group_add:
+      - "109"  # Add the Jenkins user to the Docker group (GID 109) to allow Docker commands within Jenkins
+    ports:
+      - "8080:8080"
+    volumes:
+      - jenkins-data:/var/jenkins_home   # Persists Jenkins data across container restarts
+      - /var/run/docker.sock:/var/run/docker.sock     # Connects Jenkins to the host Docker Engine 
+    restart: unless-stopped
+    
+ 
+volumes:
+  jenkins-data:
+
+    
+      
+      
