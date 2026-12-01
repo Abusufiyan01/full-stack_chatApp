@@ -16,7 +16,11 @@ pipeline{
         stages{
             stage('Checkout'){
                 steps{
-                    checkout scm // Checkout the source code from the configured SCM (Source Code Management) system
+
+                    script{
+                        def scmVars =checkout scm // Checkout the source code from the configured SCM (Source Code Management) system and store the result in scmVars
+                        env.GIT_COMMIT = scmVars.GIT_COMMIT  // Store the Git commit hash in an environment variable
+                    }
                 }
 
             }
