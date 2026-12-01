@@ -3,14 +3,14 @@ pipeline{
     agent any
 
         options{
-            skipDefaultCheckout(true) # Skip the default checkout step
-            buildDiscarder(logRotator(numToKeepStr: '10')) # Keep only the last 10 builds
+            skipDefaultCheckout(true)   # Skip the default checkout step
+            buildDiscarder(logRotator(numToKeepStr: '10'))   # Keep only the last 10 builds
         }
 
         environment{
 
-            BACKEND_IMAGE = 'abusufiyan70/chatapp-backend' # Define the backend image name
-            FRONTEND_IMAGE = 'abusufiyan70/chatapp-frontend' # Define the frontend image name
+            BACKEND_IMAGE = 'abusufiyan70/chatapp-backend'   # Define the backend image name
+            FRONTEND_IMAGE = 'abusufiyan70/chatapp-frontend'   # Define the frontend image name
         }
 
         stages{
