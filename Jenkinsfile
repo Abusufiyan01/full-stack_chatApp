@@ -47,20 +47,8 @@ pipeline{
 
             stage('Trivy Scan'){
                 steps{
-                    sh '''
-                        docker run --rm 
-                        -v /var/run/docker.sock:/var/run/docker.sock:ro  
-                        -v trivy-cache:/root/.cache/
-                        aquasec/trivy:0.77.0 
-                        image --exit-code 0 "$BACKEND_IMAGE:$BUILD_NUMBER"      
-                    '''
-                    sh '''
-                        docker run --rm 
-                        -v /var/run/docker.sock:/var/run/docker.sock:ro   
-                        -v trivy-cache:/root/.cache/ 
-                        aquasec/trivy:0.77.0 
-                        image --exit-code 0 "$FRONTEND_IMAGE:$BUILD_NUMBER"      
-                    '''
+                    sh 'docker run --rm -v /var/run/docker.sock:/var/run/docker.sock:ro  -v trivy-cache:/root/.cache/aquasec/trivy:0.77.0 image --exit-code 0 "$BACKEND_IMAGE:$BUILD_NUMBER" '
+                    sh 'docker run --rm -v /var/run/docker.sock:/var/run/docker.sock:ro -v trivy-cache:/root/.cache/ aquasec/trivy:0.77.0 image --exit-code 0 "$FRONTEND_IMAGE:$BUILD_NUMBER" '
                 }
             }
 
