@@ -15,6 +15,7 @@ pipeline{
         }
 
         stages{
+
             stage('Checkout'){
                 steps{
 
@@ -26,12 +27,14 @@ pipeline{
                 }
 
             }
+
             stage('Verify tools'){
                 steps{
                     sh "docker --version" 
                     sh "git --version"
                 }
             }
+
             stage('Build images'){
                 steps{
                     script{
@@ -41,6 +44,28 @@ pipeline{
                     }
                 }
             }
+
+            stage('Trivy Scan'){
+                steps{
+                    sh '''
+                        docker run --rm \
+                        -v /var/run/docker.sock:/var/run/docker.sock:ro \  // Mount the Docker socket to allow Trivy to access Docker
+                        -v trivy-cache:/root/.cache/ \  
+                        aquasec/trivy:0.77.0 \
+                        image --exit-code 0 "$BACKEND_IMAGE:$BUILD_NUMBER"      // Run Trivy scan on the backend image and exit with code 0 to avoid failing the build on vulnerabilities
+                        
+                    '''
+                    sh '''
+                        docker run --rm \
+                        -v /var/run/docker.sock:/var/run/docker.sock:ro \  // Mount the Docker socket to allow Trivy to access Docker
+                        -v trivy-cache:/root/.cache/ \
+                        aquasec/trivy:0.77.0 \
+                        image --exit-code 0 "$FRONTEND_IMAGE:$BUILD_NUMBER"      // Run Trivy scan on the frontend image and exit with code 0 to avoid failing the build on vulnerabilities
+                        
+                    '''
+                }
+            }
+
             stage('Push to Docker Hub'){
                 steps{
                     withCredentials([usernamePassword(credentialsId: 'dockerhub-credentials', usernameVariable: 'DOCKER_USERNAME', passwordVariable: 'DOCKER_PASSWORD')]){
@@ -53,7 +78,11 @@ pipeline{
                     }
                 }
             }
+
+
+
         }
+
         post {
     always {
         sh 'docker logout'
