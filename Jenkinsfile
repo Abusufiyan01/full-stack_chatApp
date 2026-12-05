@@ -38,8 +38,8 @@ pipeline{
             stage('Build images'){
                 steps{
                     script{
-                        sh "docker build -t ${BACKEND_IMAGE}:${env.BUILD_NUMBER} -t ${BACKEND_IMAGE}:${env.SHORT_COMMIT} ./backend"
-                        sh "docker build -t ${FRONTEND_IMAGE}:${env.BUILD_NUMBER} -t ${FRONTEND_IMAGE}:${env.SHORT_COMMIT} ./frontend"
+                        sh "docker build --pull -t ${BACKEND_IMAGE}:${env.BUILD_NUMBER} -t ${BACKEND_IMAGE}:${env.SHORT_COMMIT} ./backend"
+                        sh "docker build --pull -t ${FRONTEND_IMAGE}:${env.BUILD_NUMBER} -t ${FRONTEND_IMAGE}:${env.SHORT_COMMIT} ./frontend"
 
                     }
                 }
