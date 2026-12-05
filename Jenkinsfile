@@ -47,8 +47,8 @@ pipeline{
 
             stage('Trivy Scan'){
                 steps{
-                    sh 'docker run --rm -v /var/run/docker.sock:/var/run/docker.sock:ro  -v trivy-cache:/root/.cache/ aquasec/trivy:0.77.0 image --exit-code 0 "$BACKEND_IMAGE:$BUILD_NUMBER" '
-                    sh 'docker run --rm -v /var/run/docker.sock:/var/run/docker.sock:ro -v trivy-cache:/root/.cache/ aquasec/trivy:0.77.0 image --exit-code 0 "$FRONTEND_IMAGE:$BUILD_NUMBER" '
+                    sh 'docker run --rm -v /var/run/docker.sock:/var/run/docker.sock:ro  -v trivy-cache:/root/.cache/ aquasec/trivy:0.77.0 image --exit-code 1 --pkg-types os --severity CRITICAL "$FRONTEND_IMAGE:$BUILD_NUMBER" '  // Run a Trivy scan on the frontend image and exit with code 1 if any critical vulnerabilities are found
+                    sh 'docker run --rm -v /var/run/docker.sock:/var/run/docker.sock:ro -v trivy-cache:/root/.cache/ aquasec/trivy:0.77.0 image --exit-code 1 --pkg-types os --severity CRITICAL "$BACKEND_IMAGE:$BUILD_NUMBER" '
                 }
             }
 
