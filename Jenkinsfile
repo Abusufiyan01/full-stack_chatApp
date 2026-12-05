@@ -74,7 +74,7 @@ pipeline{
         post {
     always {
         sh 'docker logout'
-        archiveArtifacts allowEmptyArchive: true artifacts: 'reports/*.json' fingerprint: true  // Archive the Trivy scan reports as build artifacts and allow empty archives and fingerprint them for tracking
+        archiveArtifacts allowEmptyArchive:true,  artifacts:'reports/*.json', fingerprint:true  // Archive the Trivy scan reports as build artifacts and allow empty archives and fingerprint them for tracking
     }
 }
    
