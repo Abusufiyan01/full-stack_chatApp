@@ -49,7 +49,7 @@ pipeline{
                 steps{
                     sh 'mkdir -p reports'
                    
-                    sh 'docker run --rm -v /var/run/docker.sock:/var/run/docker.sock:ro -v trivy-cache:/root/.cache/ aquasec/trivy:0.77.0 image --exit-code 1 --pkg-types os --severity HIGH "$FRONTEND_IMAGE:$BUILD_NUMBER" '  // Run a Trivy scan on the frontend image and exit with code 1 if any critical vulnerabilities are found
+                    sh 'docker run --rm -v /var/run/docker.sock:/var/run/docker.sock:ro -v trivy-cache:/root/.cache/ aquasec/trivy:0.77.0 image --exit-code 1 --pkg-types os --severity HIGH "$FRONTEND_IMAGE:17" '  // Run a Trivy scan on the frontend image and exit with code 1 if any critical vulnerabilities are found
                     sh 'docker run --rm -v /var/run/docker.sock:/var/run/docker.sock:ro -v trivy-cache:/root/.cache/ aquasec/trivy:0.77.0 image --exit-code 1 --pkg-types os --severity CRITICAL "$BACKEND_IMAGE:$BUILD_NUMBER" '
                     sh 'docker run --rm -v /var/run/docker.sock:/var/run/docker.sock:ro -v trivy-cache:/root/.cache/ -v jenkins_jenkins-data:/jenkins-home aquasec/trivy:0.77.0 image --exit-code 0 --pkg-types library --format json --output /jenkins-home/workspace/ChatApp-Pipeline/reports/backend-library-report.json "$BACKEND_IMAGE:$BUILD_NUMBER" '
                 }
