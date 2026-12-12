@@ -27,7 +27,7 @@ services:
       - sonarqube_extensions:/opt/sonarqube/extensions
       - sonarqube_logs:/opt/sonarqube/logs
     ports:
-      - "127.0.0.1:9000:9000"
+      - "9000:9000"
     networks:
       - ci-network
     environment:
