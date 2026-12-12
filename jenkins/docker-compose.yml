@@ -12,11 +12,16 @@ services:
       - jenkins-data:/var/jenkins_home   # Persists Jenkins data across container restarts
       - /var/run/docker.sock:/var/run/docker.sock     # Connects Jenkins to the host Docker Engine 
     restart: unless-stopped
+    networks:
+      - ci-network
     
  
 volumes:
   jenkins-data:
-
+networks:
+  ci-network:
+    external: true
+      
     
       
       
