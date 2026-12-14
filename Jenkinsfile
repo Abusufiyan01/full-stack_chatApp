@@ -32,11 +32,19 @@ pipeline {
         stage('SonarQube Analysis') {
             steps {
                 script {
-                    def scannerHome = tool 'SonarScanner'
+                    def scannerHome = tool 'SonarScanner'  // Define the SonarScanner tool to be used for code analysis
 
-                    withSonarQubeEnv('SonarQube') {
-                        sh "${scannerHome}/bin/sonar-scanner"
+                    withSonarQubeEnv('SonarQube') {  // Use the SonarQube environment configured in Jenkins
+                        sh "${scannerHome}/bin/sonar-scanner"  // Run the SonarQube scanner to analyze the code quality and send the results to the SonarQube server
                     }
+                }
+            }
+        }
+
+        stage('Quality Gate') {
+            steps {
+                timeout(time: 5, unit: 'MINUTES') {  // Wait for the SonarQube quality gate result for a maximum of 5 minutes
+                    waitForQualityGate abortPipeline: true  // Abort the pipeline if the quality gate fails
                 }
             }
         }
@@ -71,7 +79,6 @@ pipeline {
                     }
                 }
             }
-
         }
 
         post {
@@ -80,5 +87,4 @@ pipeline {
             archiveArtifacts allowEmptyArchive:true,  artifacts:'reports/*.json', fingerprint:true  // Archive the Trivy scan reports as build artifacts and allow empty archives and fingerprint them for tracking
         }
         }
-
 }
