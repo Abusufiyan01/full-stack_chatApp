@@ -2,7 +2,7 @@
  
 An end-to-end DevOps portfolio project built around an existing full-stack real-time chat application. The focus is not the application itself but everything around it: containerization, orchestration, CI/CD, infrastructure as code, security scanning and monitoring.
  
-> **Status:** Phase 1 (Docker) and Phase 2 (GitHub) are complete. Later phases are in progress and marked as *planned* below.
+> **Status (2026-12-22):** Docker, Jenkins CI, SonarQube analysis, Trivy scanning, Docker Hub publishing, and the initial AWS/kubeadm Kubernetes deployment are implemented. The application has been tested on the cluster, including two-user real-time messaging. Ingress, Argo CD/GitOps CD, Prometheus/Grafana, and Terraform remain planned. See the [Kubernetes GitOps repository](https://github.com/Abusufiyan01/chatapp-gitops) and its [project status audit](https://github.com/Abusufiyan01/chatapp-gitops/blob/main/PROJECT-STATUS.md) for deployment details, troubleshooting history, exclusions, and known limitations.
  
 ## Table of Contents
  
@@ -66,14 +66,15 @@ The application is a **three-tier** architecture (a modular monolith, not micros
 | Local orchestration | Docker Compose (healthchecks, restart policies) | Done |
 | Reverse proxy | Nginx (REST and WebSocket proxying) | Done |
 | Container registry | Docker Hub | Done |
-| CI/CD | Jenkins | Planned |
-| Code quality | SonarQube | Planned |
-| Image security scanning | Trivy | Planned |
+| CI | Jenkins (checkout, analysis, image build, scan, publish) | Implemented |
+| Code quality | SonarQube analysis and Quality Gate | Implemented; coverage threshold not enforced |
+| Image security scanning | Trivy | Implemented; critical OS gate and library report |
 | Infrastructure as code | Terraform | Planned |
-| Cloud | AWS EC2 | Planned |
-| Orchestration | Kubernetes (self-managed on EC2) | Planned |
+| Cloud | AWS EC2 | Provisioned manually; Terraform pending |
+| Orchestration | Kubernetes (kubeadm on EC2) | Initial cluster and app deployment implemented |
+| Ingress | Kubernetes Ingress Controller | Planned |
+| Continuous delivery | Argo CD and GitOps | Planned |
 | Monitoring | Prometheus, Grafana | Planned |
-| GitOps | Argo CD | Optional, later |
  
 ## Getting Started
  
@@ -164,14 +165,17 @@ No secrets are baked into images or stored in the repository. Each service's `.d
  
 ## Roadmap
  
-1. **Docker** (done): images, networking, volumes, Compose, Docker Hub.
-2. **GitHub** (done): clean repository, no secrets in history.
-3. **Jenkins CI** (planned): checkout, install, build, SonarQube analysis, Docker build, Trivy scan, push to Docker Hub.
-4. **AWS and Terraform** (planned): VPC, subnets, security groups and EC2 instances provisioned as code.
-5. **Kubernetes** (planned): self-managed cluster on EC2, with deployments, services, ConfigMaps, Secrets, persistent volumes, ingress, probes, HPA, rolling updates and rollbacks.
-6. **Jenkins CD** (planned): automated deployment to the cluster.
-7. **Monitoring** (planned): Prometheus and Grafana dashboards and alerts.
-8. **GitOps** (optional): Argo CD.
+1. **Docker and local Compose** (done): multi-stage images, networking, persistent volume, healthchecks, Nginx proxy, and Docker Hub publishing.
+2. **Jenkins CI, SonarQube and Trivy** (implemented): checkout, source analysis and Quality Gate, image builds, critical OS vulnerability gate, library report, and Docker Hub publishing. Automated test coverage is not yet enforced because a suitable coverage-producing test suite is not available.
+3. **AWS and kubeadm Kubernetes** (implemented manually): VPC, subnet, security group, two EC2 nodes, containerd, Calico, and a working cluster. Terraform reproduction is still pending.
+4. **Kubernetes application deployment** (implemented): MongoDB with local PV/PVC, backend and frontend Deployments/Services, ConfigMaps, Secrets, health probes, and two frontend replicas. Browser testing confirmed registration/login and two-user real-time messaging through the Nginx and Socket.IO paths.
+5. **Ingress** (planned): provide an external entry point without automatically provisioning a paid AWS Load Balancer.
+6. **GitOps continuous delivery** (planned): install Argo CD, connect this repository, and automate manifest image-tag updates from Jenkins.
+7. **Monitoring** (planned): Prometheus metrics, Grafana dashboards, and basic alerts.
+8. **Terraform** (planned): codify the AWS infrastructure and required node preparation.
+9. **Final verification and documentation** (planned): security review, backup/restore procedure, deployment/rollback checks, and operational runbooks.
+
+For the current Kubernetes manifests and the detailed project audit, see [chatapp-gitops](https://github.com/Abusufiyan01/chatapp-gitops).
 ## Credits
  
 The chat application source code comes from [iemafzalhassan/full-stack_chatApp](https://github.com/iemafzalhassan/full-stack_chatApp) and is used under the license included in this repository. The DevOps implementation (Dockerfiles, Nginx configuration, Docker Compose setup and everything added in later phases) is my own work.
