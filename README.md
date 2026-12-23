@@ -2,7 +2,7 @@
 
 An end-to-end DevOps portfolio project built around an existing full-stack, real-time chat application. The application is the workload; the main objective of this repository is to demonstrate how a software project is containerized, continuously integrated, security-scanned, deployed to Kubernetes, and eventually managed through GitOps, infrastructure as code, and monitoring.
 
-> **Project status — 22 December 2026:** Docker, Docker Compose, Jenkins CI, SonarQube analysis and Quality Gate, Trivy image scanning, Docker Hub publishing, an AWS kubeadm Kubernetes cluster, and the initial Kubernetes application deployment are implemented. The deployed application has been tested with two users exchanging real-time messages. Ingress, Argo CD-based continuous delivery, monitoring, and Terraform are the next project phases. This README is the main project overview; the separate GitOps repository contains Kubernetes deployment manifests and supporting deployment notes.
+> **Project status — 23 December 2026:** Docker, Docker Compose, Jenkins CI, SonarQube analysis and Quality Gate, Trivy image scanning, Docker Hub publishing, an AWS kubeadm Kubernetes cluster, the Kubernetes application deployment, and F5 NGINX Ingress are implemented and tested. The deployed application has been tested with two users exchanging real-time messages. The Jenkins CI host has also passed an EC2 Stop/Start recovery test, and Jenkins now uses a static Docker-network IP for the SonarQube webhook. Argo CD-based continuous delivery, monitoring, Terraform, and further operational hardening remain. This README is the main project overview; the separate GitOps repository contains Kubernetes deployment manifests and supporting deployment notes.
 
 ---
 
@@ -15,6 +15,7 @@ An end-to-end DevOps portfolio project built around an existing full-stack, real
 - [CI Pipeline — Jenkins](#ci-pipeline--jenkins)
 - [Containerization and Local Deployment](#containerization-and-local-deployment)
 - [AWS and Kubernetes Infrastructure](#aws-and-kubernetes-infrastructure)
+- [Jenkins CI Host Reliability](#jenkins-ci-host-reliability)
 - [Kubernetes Workloads](#kubernetes-workloads)
 - [GitOps and Continuous Delivery — Next Phase](#gitops-and-continuous-delivery--next-phase)
 - [Security and Reliability Practices](#security-and-reliability-practices)
@@ -205,7 +206,7 @@ The Jenkins/CI host and Kubernetes nodes are separate EC2 instances. The current
 | Container orchestration | Kubernetes with kubeadm | Cluster and application deployed |
 | Kubernetes networking | Calico | Implemented |
 | Persistent storage | Kubernetes PV/PVC, local storage | Implemented for MongoDB |
-| Ingress | Kubernetes Ingress Controller | Planned |
+| Ingress | F5 NGINX Ingress Controller | Implemented and tested |
 | Continuous delivery | Argo CD / GitOps | Planned |
 | Infrastructure as code | Terraform | Planned |
 | Monitoring | Prometheus, Grafana | Planned |
@@ -299,6 +300,27 @@ The cluster was created with kubeadm. Calico provides pod networking. Its IP poo
 - Health probes are configured for application workloads.
 
 The cluster is a small learning environment, not a highly available production cluster. The control plane and worker are separate EC2 nodes, but there is only one of each.
+
+## Jenkins CI Host Reliability
+
+Jenkins and SonarQube run on a separate AWS EC2 instance from the Kubernetes nodes. Jenkins, SonarQube, and PostgreSQL run as Docker containers on the external Docker bridge network `ci-network` (`172.19.0.0/16`, gateway `172.19.0.1`). The Compose-managed Jenkins service uses the persistent named volume `jenkins_jenkins-data` for `/var/jenkins_home` and mounts the host Docker socket for image builds.
+
+### Container restart and recovery
+
+- Jenkins, SonarQube, and PostgreSQL use Docker restart policy `unless-stopped`.
+- An EC2 Stop/Start recovery test confirmed that all three containers restarted automatically; PostgreSQL returned to healthy state.
+- The instance's automatically assigned public IPv4 address changed after Stop/Start. Use the current address shown by EC2 rather than assuming the previous public IP remains valid.
+- The Jenkins-to-SonarQube webhook uses the Docker-network service name `jenkins`, not the EC2 public IP.
+
+### Stable Jenkins container address
+
+The Jenkins Compose service is configured with the static address `172.19.0.10` on `ci-network`. SonarQube's `sonar.validateWebhooks.allowedAddresses` setting permits this Jenkins container address. Jenkins was recreated with the Compose configuration while retaining its existing named data volume; SonarQube and PostgreSQL were left running. The Jenkins static address was verified after recreation, and the webhook and a complete pipeline run succeeded.
+
+If the Docker network subnet or Compose network is deliberately changed in the future, review the static address and SonarQube allowlist together. Do not expose the Docker bridge network publicly.
+
+### Recovery validation
+
+After the EC2 Stop/Start test, Jenkins and SonarQube web interfaces were accessible through the instance's current public IP. A subsequent pipeline completed successfully, including SonarQube analysis and Quality Gate, Trivy critical OS scans, and Docker Hub image publishing. Another successful pipeline run was completed after assigning Jenkins `172.19.0.10` and updating the SonarQube webhook allowlist.
 
 ## Kubernetes Workloads
 
