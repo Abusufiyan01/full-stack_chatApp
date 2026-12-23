@@ -401,7 +401,10 @@ The following have been completed and observed during project work:
 - Backend health endpoint returning HTTP 200 with database status `connected`.
 - Frontend Deployment reaching 2/2 ready replicas and the frontend Service receiving pod endpoints.
 - Browser access to the application through a local port-forward and SSH tunnel.
+- F5 NGINX Ingress installed with Helm; the IngressClass and application Ingress route `/`, `/api`, and `/socket.io` to the frontend and backend services. The app was accessed through a local Windows hosts-file entry and SSH tunnel to the worker NodePort; the worker NodePort returned HTTP 200.
 - Two users successfully registering/logging in and exchanging real-time messages, validating the frontend, backend, Nginx proxy, and Socket.IO path.
+- Jenkins EC2 Stop/Start recovery: Docker automatically restarted Jenkins, SonarQube, and PostgreSQL; PostgreSQL became healthy; the web interfaces and webhook were verified; a complete pipeline succeeded.
+- Jenkins was subsequently assigned static Docker-network IP `172.19.0.10`; the SonarQube webhook allowlist was updated and another complete pipeline succeeded.
 
 Cloudinary-based profile-picture upload is not part of the current project validation because external Cloudinary credentials were intentionally left out of scope.
 
@@ -500,8 +503,8 @@ Kubernetes runtime values are managed separately using ConfigMaps and Secrets in
 | 5 | SonarQube analysis, Quality Gate, Trivy scanning | Implemented |
 | 6 | AWS EC2 infrastructure and kubeadm cluster | Implemented manually |
 | 7 | Kubernetes MongoDB, backend, frontend deployment | Implemented and application tested |
-| 8 | Ingress Controller and controlled application access | Next |
-| 9 | Argo CD and GitOps continuous delivery | Planned |
+| 8 | F5 NGINX Ingress Controller and controlled application access | Completed and tested |
+| 9 | Argo CD and GitOps continuous delivery | Next |
 | 10 | Jenkins-to-GitOps image tag automation | Planned |
 | 11 | Prometheus, Grafana, metrics and dashboards | Planned |
 | 12 | Terraform infrastructure automation | Planned |
