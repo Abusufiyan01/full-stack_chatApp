@@ -366,6 +366,7 @@ Known limitations and follow-up hardening:
 - The current backend is one replica because Socket.IO uses in-memory state.
 - Security-group access should be restricted to trusted source IPs and only required ports.
 - TLS and a public ingress endpoint have not yet been configured.
+- Cloudinary profile-picture uploads are intentionally not configured: the application supports Cloudinary, but credentials were not added to the Kubernetes Secret. Profile-picture upload therefore remains unavailable in the deployed environment and is outside the DevOps project's current scope.
 
 ## Validation and Current Results
 
