@@ -2,7 +2,7 @@
 
 An end-to-end DevOps portfolio project built around an existing full-stack, real-time chat application. The application is the workload; the main objective of this repository is to demonstrate how a software project is containerized, continuously integrated, security-scanned, deployed to Kubernetes, and eventually managed through GitOps, infrastructure as code, and monitoring.
 
-> **Project status — 23 December 2026:** Docker, Docker Compose, Jenkins CI, SonarQube analysis and Quality Gate, Trivy image scanning, Docker Hub publishing, an AWS kubeadm Kubernetes cluster, the Kubernetes application deployment, and F5 NGINX Ingress are implemented and tested. The deployed application has been tested with two users exchanging real-time messages. The Jenkins CI host has also passed an EC2 Stop/Start recovery test, and Jenkins now uses a static Docker-network IP for the SonarQube webhook. Argo CD-based continuous delivery, monitoring, Terraform, and further operational hardening remain. This README is the main project overview; the separate GitOps repository contains Kubernetes deployment manifests and supporting deployment notes.
+> **Project status — 24 December 2026:** Docker, Docker Compose, Jenkins CI, SonarQube analysis and Quality Gate, Trivy image scanning, Docker Hub publishing, the AWS kubeadm Kubernetes cluster, MongoDB/backend/frontend workloads, and F5 NGINX Ingress are implemented. External browser access is working through the Dynu hostname `mychatapp.mywire.org` on HTTP NodePort `30080`. The application has been browser-tested: registration, login, real-time messaging, and online/offline presence work. A Dynu IP-update script is installed on the worker and runs through an enabled systemd timer every five minutes. The Jenkins CI host has passed an EC2 Stop/Start recovery test. Argo CD continuous delivery, monitoring, Terraform, and further operational hardening remain. This README is the main project overview; the separate GitOps repository contains Kubernetes deployment manifests and supporting deployment notes.
 
 ---
 
@@ -97,7 +97,7 @@ Developer changes / GitHub source repository
  Users access the chat application
 ```
 
-The Kubernetes application deployment is currently applied from the GitOps manifests. Jenkins image publishing and Kubernetes manifest updates are not yet connected as a fully automated delivery chain.
+The Kubernetes application deployment is currently applied from the GitOps manifests. Jenkins image publishing and Kubernetes manifest updates are not yet connected as a fully automated delivery chain. External access is provided by F5 NGINX Ingress through a NodePort service and a Dynu hostname; a worker-side systemd timer updates the DNS record when the public IPv4 address changes.
 
 ### Target continuous-delivery flow
 
@@ -120,7 +120,7 @@ Synchronizes Kubernetes desired state
 Kubernetes rolls out the updated application
 ```
 
-The target flow will be completed after Ingress and Argo CD are configured and the Jenkins-to-GitOps image update is implemented.
+Ingress and external access are implemented. The remaining delivery work is to install Argo CD, connect it to the GitOps repository, and implement the Jenkins-to-GitOps image update.
 
 ## Architecture
 
@@ -206,7 +206,7 @@ The Jenkins/CI host and Kubernetes nodes are separate EC2 instances. The current
 | Container orchestration | Kubernetes with kubeadm | Cluster and application deployed |
 | Kubernetes networking | Calico | Implemented |
 | Persistent storage | Kubernetes PV/PVC, local storage | Implemented for MongoDB |
-| Ingress | F5 NGINX Ingress Controller | Implemented and tested |
+| Ingress | F5 NGINX Ingress Controller | Implemented and externally tested |\n| Dynamic DNS | Dynu + curl + systemd timer on worker | Implemented; five-minute update interval |
 | Continuous delivery | Argo CD / GitOps | Planned |
 | Infrastructure as code | Terraform | Planned |
 | Monitoring | Prometheus, Grafana | Planned |
@@ -387,7 +387,7 @@ Known limitations and follow-up hardening:
 - The cluster is not highly available.
 - The current backend is one replica because Socket.IO uses in-memory state.
 - Security-group access should be restricted to trusted source IPs and only required ports.
-- TLS and a public ingress endpoint have not yet been configured.
+- External Ingress is exposed through worker NodePort TCP 30080 over HTTP; TLS is not configured. The current demo endpoint is publicly reachable, so do not use real or sensitive credentials. Restrict the security-group source CIDR when practical; this is not a production security baseline.
 - Cloudinary profile-picture uploads are intentionally not configured: the application supports Cloudinary, but credentials were not added to the Kubernetes Secret. Profile-picture upload therefore remains unavailable in the deployed environment and is outside the DevOps project's current scope.
 
 ## Validation and Current Results
@@ -484,9 +484,9 @@ Kubernetes runtime values are managed separately using ConfigMaps and Secrets in
 ## Design Decisions and Scope
 
 - **kubeadm on EC2 instead of managed Kubernetes:** provides hands-on cluster administration while avoiding managed-cluster control-plane charges.
-- **Native Kubernetes YAML:** used for direct learning of Deployments, Services, storage, configuration, and probes; Helm and Kustomize are not part of the current scope.
+- **Native Kubernetes YAML for the application:** used for direct learning of Deployments, Services, storage, configuration, and probes. Helm is used to install third-party infrastructure components such as the F5 NGINX Ingress Controller; Kustomize is not part of the current scope.
 - **No paid AWS Load Balancer dependency:** the planned ingress access method must avoid automatically provisioning a paid AWS load balancer.
-- **No Route 53 or dynamic DNS dependency:** DNS automation is not required for the current learning environment.
+- **Dynu Dynamic DNS:** a free Dynu hostname provides a stable name for the worker's changing public IPv4 address. A root-protected curl configuration and update script on the worker are run by a systemd timer every five minutes. The update credential is stored only on the worker and must never be committed to Git.
 - **No cert-manager in the initial scope:** TLS can be revisited once a suitable domain/certificate approach is selected.
 - **No Gitleaks in the current pipeline scope:** secret scanning can be added as a later enhancement.
 - **No Cloudinary dependency:** profile-picture upload is not required to demonstrate the DevOps delivery workflow.
