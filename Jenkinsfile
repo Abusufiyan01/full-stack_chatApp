@@ -79,6 +79,80 @@ pipeline {
                     }
                 }
             }
+
+            stage('Update GitOps Repository') {
+                steps {
+                    script {
+                        dir('gitops') {
+                            checkout([
+                                $class: 'GitSCM',
+                                branches: [[name: '*/main']],
+                                userRemoteConfigs: [[
+                                    url: 'https://github.com/Abusufiyan01/chatapp-gitops.git',
+                                    credentialsId: 'github-chatapp-gitops'
+                                ]]
+                            ])
+
+                            sh '''
+                                sed -i -E "s|(image: abusufiyan70/chatapp-backend:).*|\\1${SHORT_COMMIT}|" backend/deployment.yaml
+                                sed -i -E "s|(image: abusufiyan70/chatapp-frontend:).*|\\1${SHORT_COMMIT}|" frontend/deployment.yaml
+
+                                echo "Updated GitOps image tags:"
+                                grep "image:" backend/deployment.yaml
+                                grep "image:" frontend/deployment.yaml
+                            '''
+
+                            sh '''
+                                echo "Checking Git changes..."
+                                git diff --check
+                                git status --short
+                                git diff -- backend/deployment.yaml frontend/deployment.yaml
+                            '''
+
+                            sh '''
+                                git config user.name "Jenkins"
+                                git config user.email "jenkins@chatapp.local"
+                            '''
+
+                            sh '''
+                                git add backend/deployment.yaml frontend/deployment.yaml
+
+                                if ! git diff --cached --quiet; then
+                                    git commit -m "Update ChatApp images to $SHORT_COMMIT"
+                                else
+                                    echo "No image changes to commit."
+                                fi
+                            '''
+
+                            withCredentials([usernamePassword(
+                                credentialsId: 'github-chatapp-gitops',
+                                usernameVariable: 'GIT_USERNAME',
+                                passwordVariable: 'GIT_PASSWORD'
+                            )]) {
+                                sh '''
+                                    set +x
+
+                                    ASKPASS=$(mktemp)
+                                    trap 'rm -f "$ASKPASS"' EXIT
+
+                                    cat > "$ASKPASS" <<'EOF'
+#!/bin/sh
+case "$1" in
+    *Username*) printf '%s\n' "$GIT_USERNAME" ;;
+    *Password*) printf '%s\n' "$GIT_PASSWORD" ;;
+    *) exit 1 ;;
+esac
+EOF
+
+                                    chmod 700 "$ASKPASS"
+
+                                    GIT_ASKPASS="$ASKPASS" GIT_TERMINAL_PROMPT=0 git push origin HEAD:main
+                                '''
+                            }
+                        }
+                    }
+                }
+            }
         }
 
         post {
