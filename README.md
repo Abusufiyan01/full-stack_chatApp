@@ -1,417 +1,471 @@
-# ChatApp — End-to-End DevOps Project
+# ChatApp — End-to-End DevOps & GitOps Project
 
-An end-to-end DevOps portfolio project built around an existing full-stack, real-time chat application. The application is the workload; the main objective of this repository is to demonstrate how a software project is containerized, continuously integrated, security-scanned, deployed to Kubernetes, and eventually managed through GitOps, infrastructure as code, and monitoring.
+> A hands-on DevOps portfolio project demonstrating how a full-stack application is containerized, continuously integrated, security-scanned, deployed to Kubernetes on AWS, managed through GitOps, monitored, and configured to send operational alerts.
 
-> **Project status — 24 December 2026:** Docker, Docker Compose, Jenkins CI, SonarQube analysis and Quality Gate, Trivy image scanning, Docker Hub publishing, the AWS kubeadm Kubernetes cluster, MongoDB/backend/frontend workloads, and F5 NGINX Ingress are implemented. External browser access is working through the Dynu hostname `mychatapp.mywire.org` on HTTP NodePort `30080`. The application has been browser-tested: registration, login, real-time messaging, and online/offline presence work. A Dynu IP-update script is installed on the worker and runs through an enabled systemd timer every five minutes. The Jenkins CI host has passed an EC2 Stop/Start recovery test. Argo CD continuous delivery, monitoring, Terraform, and further operational hardening remain. This README is the main project overview; the separate GitOps repository contains Kubernetes deployment manifests and supporting deployment notes.
+**Project status (last documented: 1 January 2027): Active and in progress — not yet complete.**
 
----
+This is the main public-facing project document for recruiters, interviewers, engineers, friends, and anyone reviewing the repositories. It separates implemented and verified work from planned work and known limitations.
 
-## Table of Contents
+## At a glance
 
-- [Project Overview](#project-overview)
-- [End-to-End Project Flow](#end-to-end-project-flow)
-- [Architecture](#architecture)
-- [Technology Stack](#technology-stack)
-- [CI Pipeline — Jenkins](#ci-pipeline--jenkins)
-- [Containerization and Local Deployment](#containerization-and-local-deployment)
-- [AWS and Kubernetes Infrastructure](#aws-and-kubernetes-infrastructure)
-- [Jenkins CI Host Reliability](#jenkins-ci-host-reliability)
-- [Kubernetes Workloads](#kubernetes-workloads)
-- [GitOps and Continuous Delivery — Next Phase](#gitops-and-continuous-delivery--next-phase)
-- [Security and Reliability Practices](#security-and-reliability-practices)
-- [Validation and Current Results](#validation-and-current-results)
-- [Repository Structure](#repository-structure)
-- [Run the Application Locally](#run-the-application-locally)
-- [Configuration and Secrets](#configuration-and-secrets)
-- [Design Decisions and Scope](#design-decisions-and-scope)
-- [Roadmap](#roadmap)
-- [Related Repository](#related-repository)
-- [Credits and License](#credits-and-license)
+| Item | Details |
+|---|---|
+| Project | ChatApp — End-to-End DevOps & GitOps |
+| Application | Real-time full-stack chat application |
+| DevOps focus | CI/CD, containers, Kubernetes, GitOps, monitoring, alerting |
+| Cloud | AWS EC2, region ap-south-1 |
+| Kubernetes | Self-managed kubeadm cluster: one control-plane and one worker |
+| Source repository | [full-stack_chatApp](https://github.com/Abusufiyan01/full-stack_chatApp) |
+| Kubernetes/GitOps repository | [chatapp-gitops](https://github.com/Abusufiyan01/chatapp-gitops) |
+| Container registry | [Docker Hub — abusufiyan70](https://hub.docker.com/u/abusufiyan70) |
+| Demo endpoint | [http://mychatapp.mywire.org:30080](http://mychatapp.mywire.org:30080) (HTTP; depends on EC2 instances being running) |
+| Delivery path | Jenkins → SonarQube → Trivy → Docker Hub → GitOps → Argo CD → Kubernetes |
+| Monitoring | Prometheus, Grafana, Alertmanager, Telegram |
+| Overall status | CI/GitOps deployment and monitoring/notification paths tested; hardening and further demonstrations remain |
 
-## Project Overview
+> **Demo safety:** The public demo uses HTTP, not HTTPS. Do not use real or sensitive credentials. The hostname/IP can change or become unavailable when EC2 instances are stopped or restarted.
 
-The project takes a full-stack chat application and builds an operational delivery workflow around it.
+## 1. Project purpose
 
-**Application components**
-- **Frontend:** React 18 with Vite; built into static assets and served by Nginx.
-- **Backend:** Node.js and Express REST API, with Socket.IO for real-time communication and JWT-based authentication.
-- **Database:** MongoDB.
+The goal is to build and operate a realistic DevOps delivery workflow around an existing application, rather than only deploying containers once.
 
-**DevOps objectives**
-1. Manage the source code with Git and GitHub.
-2. Build container images for the frontend and backend.
-3. Run the application locally with Docker Compose.
-4. Automate source analysis, image builds, vulnerability scanning, and image publishing with Jenkins.
-5. Provision cloud infrastructure on AWS and create a Kubernetes cluster using kubeadm.
-6. Deploy MongoDB, backend, and frontend workloads to Kubernetes.
-7. Add an Ingress entry point and GitOps-based continuous delivery with Argo CD.
-8. Add monitoring and codify infrastructure using Terraform.
+The project demonstrates:
+1. Understanding and running an existing full-stack application.
+2. Containerizing frontend and backend.
+3. Running the application locally with Docker Compose.
+4. Building a Jenkins CI pipeline.
+5. Integrating SonarQube analysis and a Quality Gate.
+6. Scanning container images with Trivy and publishing versioned images to Docker Hub.
+7. Building a self-managed Kubernetes cluster on AWS EC2 using kubeadm.
+8. Deploying frontend, backend, and MongoDB with Kubernetes YAML.
+9. Exposing the app through an NGINX Ingress Controller and NodePort.
+10. Maintaining Kubernetes desired state in a separate GitOps repository.
+11. Automating image-tag promotion from Jenkins and reconciling it with Argo CD.
+12. Collecting metrics with Prometheus, visualizing them in Grafana, and sending alerts through Telegram.
+13. Continuing with failure/rollback exercises, infrastructure as code, backup/restore, and security/reliability hardening.
 
-The application source was adopted as an existing workload. The project work is primarily focused on the DevOps platform, delivery process, infrastructure, deployment, and operational practices—not on developing new chat application features.
+The original application is an existing workload. The primary engineering focus is the DevOps platform, automation, infrastructure, deployment workflow, and operations around it.
 
-## End-to-End Project Flow
+## 2. Application overview
 
-### Implemented CI and deployment foundation
+ChatApp is a real-time chat application with a React frontend, an Express backend, Socket.IO communication, and MongoDB persistence.
 
-```text
-Developer changes / GitHub source repository
-                  |
-                  v
-           Jenkins Pipeline
-                  |
-        +---------+----------+
-        |                    |
-        v                    v
-   SonarQube              Verify tools
-   code analysis
-        |
-        v
-   Quality Gate
-        |
-        v
- Build frontend and backend Docker images
-        |
-        v
-    Trivy image scans
-  - Critical OS vulnerabilities: gate
-  - Library vulnerabilities: report
-        |
-        v
- Push versioned images to Docker Hub
-        |
-        v
-       AWS EC2
-  kubeadm Kubernetes cluster
-        |
-        v
- Kubernetes workloads
-  MongoDB + Backend + Frontend
-        |
-        v
- Frontend Nginx routes:
-  /       -> React static application
-  /api    -> backend REST API
-  /socket.io -> backend Socket.IO
-        |
-        v
- Users access the chat application
-```
+| Component | Technology | Responsibility |
+|---|---|---|
+| Frontend | React 18, Vite, JavaScript | User interface and chat experience |
+| Frontend state/requests | Zustand, Axios, React Router | Client state, API requests, navigation |
+| Backend | Node.js, Express | REST API, authentication, messages |
+| Real-time | Socket.IO | Real-time messaging and online presence |
+| Authentication | JWT, bcryptjs, cookies | Authentication and protected routes |
+| Database | MongoDB, Mongoose | User and message persistence |
+| Web serving | NGINX | Serves built frontend and proxies API/WebSocket traffic |
 
-The Kubernetes application deployment is currently applied from the GitOps manifests. Jenkins image publishing and Kubernetes manifest updates are not yet connected as a fully automated delivery chain. External access is provided by F5 NGINX Ingress through a NodePort service and a Dynu hostname; a worker-side systemd timer updates the DNS record when the public IPv4 address changes.
+### Application request flow
 
-### Target continuous-delivery flow
+~~~text
+Browser
+  |
+  v
+NGINX / Ingress
+  |-- /             --> React frontend
+  |-- /api          --> Express backend
+  |-- /socket.io    --> Express + Socket.IO backend
+                              |
+                              v
+                           MongoDB
+~~~
 
-```text
-GitHub source change
-       |
-       v
-Jenkins CI: analyse -> quality gate -> build -> scan -> publish
-       |
-       v
-Update image tag in GitOps repository
-       |
-       v
-Argo CD detects the Git change
-       |
-       v
-Synchronizes Kubernetes desired state
-       |
-       v
-Kubernetes rolls out the updated application
-```
+The backend exposes a /health endpoint. The Kubernetes backend readiness check also verifies database connectivity.
 
-Ingress and external access are implemented. The remaining delivery work is to install Argo CD, connect it to the GitOps repository, and implement the Jenkins-to-GitOps image update.
+## 3. End-to-end DevOps architecture
 
-## Architecture
+~~~text
+Application source (GitHub)
+          |
+          v
+    Jenkins Pipeline
+          |
+          +--> SonarQube analysis --> Quality Gate
+          |
+          +--> Build frontend/backend images
+          |
+          +--> Trivy image scans
+          |
+          +--> Push versioned images to Docker Hub
+          |
+          +--> Update image tags in GitOps repository
+                          |
+                          v
+                   Argo CD detects Git change
+                          |
+                          v
+                  Reconcile Kubernetes state
+                          |
+                          v
+                 AWS kubeadm Kubernetes cluster
+                    |         |          |
+                    v         v          v
+                 Frontend  Backend    MongoDB
+                  2 pods    1 pod      1 pod
+                    |
+                    v
+             F5 NGINX Ingress
+                    |
+                    v
+             Public HTTP demo
 
-### Application architecture
+Kubernetes/node metrics --> Prometheus --> Grafana dashboards
+                                    |
+                                    v
+                                Alertmanager
+                                    |
+                                    v
+                              Telegram bot
+~~~
 
-The application follows a three-tier architecture. It is a modular full-stack application, not a set of independently deployed microservices.
+### AWS infrastructure layout
 
-```text
-                         Browser
-                            |
-                            v
-                  Frontend service / Nginx
-                   React static application
-                            |
-                +-----------+-----------+
-                |                       |
-              /api                 /socket.io
-                |                       |
-                +-----------+-----------+
-                            |
-                            v
-                    Backend service
-                 Node.js / Express / JWT
-                       Socket.IO
-                            |
-                            v
-                         MongoDB
-                     Database storage
-```
+- AWS region: ap-south-1.
+- A dedicated VPC, subnet, and Kubernetes node security group are used.
+- Kubernetes runs on two EC2 instances: one control-plane and one worker.
+- Nodes use Ubuntu and containerd.
+- Calico provides pod networking using VXLAN mode.
+- Jenkins and SonarQube run on a separate EC2 CI host.
+- This is a small learning/portfolio environment, not a highly available production cluster.
 
-Nginx serves the built React files and proxies API and Socket.IO requests to the backend. This keeps browser requests on the same origin and supports WebSocket upgrades.
+## 4. Technology stack
 
-### DevOps and cloud architecture
-
-```text
-                 GitHub source repository
-                           |
-                           v
-                  Jenkins on AWS EC2
-                  |       |       |
-                  |       |       +---- Trivy
-                  |       +------------ SonarQube
-                  +-------------------- Docker
-                           |
-                           v
-                       Docker Hub
-                           |
-                           v
-                 AWS Kubernetes cluster
-                    (kubeadm + Calico)
-                           |
-             +-------------+-------------+
-             |             |             |
-             v             v             v
-          Frontend       Backend       MongoDB
-        Deployment     Deployment    Deployment
-        2 replicas     1 replica     1 replica
-             |             |             |
-             +------ Kubernetes Services-+
-                           |
-                    Persistent Volume
-                    for MongoDB data
-```
-
-The Jenkins/CI host and Kubernetes nodes are separate EC2 instances. The current Kubernetes cluster uses one control-plane node and one worker node.
-
-## Technology Stack
-
-| Area | Technology | Current status |
+| Area | Technology | Status |
 |---|---|---|
 | Source control | Git, GitHub | Implemented |
-| Frontend | React, Vite | Existing application |
-| Backend | Node.js, Express, Socket.IO | Existing application |
-| Database | MongoDB | Running locally and on Kubernetes |
-| Containerization | Docker | Implemented |
+| Frontend | React, Vite, Zustand, Axios | Existing app |
+| Backend | Node.js, Express, Socket.IO | Existing app |
+| Database | MongoDB | Docker Compose and Kubernetes |
+| Containers | Docker, Dockerfiles | Implemented |
 | Local orchestration | Docker Compose | Implemented |
-| Reverse proxy | Nginx | Implemented |
-| Container registry | Docker Hub | Images published |
-| CI automation | Jenkins | Implemented |
-| Static code analysis | SonarQube | Analysis and Quality Gate implemented |
-| Image vulnerability scanning | Trivy | Implemented |
-| Cloud infrastructure | AWS EC2, VPC, subnet, security group | Provisioned manually |
-| Container orchestration | Kubernetes with kubeadm | Cluster and application deployed |
-| Kubernetes networking | Calico | Implemented |
-| Persistent storage | Kubernetes PV/PVC, local storage | Implemented for MongoDB |
-| Ingress | F5 NGINX Ingress Controller | Implemented and externally tested |\n| Dynamic DNS | Dynu + curl + systemd timer on worker | Implemented; five-minute update interval |
-| Continuous delivery | Argo CD / GitOps | Planned |
+| Web server/proxy | NGINX | Implemented |
+| Registry | Docker Hub | Images published |
+| CI | Jenkins | Implemented |
+| Static analysis | SonarQube | Analysis and Quality Gate |
+| Image scanning | Trivy | Pipeline integration |
+| Cloud | AWS EC2, VPC, subnet, security groups | Provisioned |
+| Kubernetes | kubeadm, kubectl | Deployed |
+| Runtime | containerd | Implemented |
+| CNI | Calico | Implemented |
+| Ingress | F5 NGINX Ingress Controller | Deployed |
+| Dynamic DNS | Dynu, curl, systemd timer | Configured on worker |
+| GitOps/CD | Argo CD | Deployed and integrated |
+| Metrics | Prometheus | Deployed |
+| Dashboards | Grafana | Deployed |
+| Alert routing | Alertmanager | Reconciled and available |
+| Notifications | Telegram bot | Test notification received |
 | Infrastructure as code | Terraform | Planned |
-| Monitoring | Prometheus, Grafana | Planned |
+| Backup/restore | MongoDB recovery exercise | Planned |
 
-## CI Pipeline — Jenkins
+## 5. Continuous Integration — Jenkins
 
-The pipeline is defined in the root-level `Jenkinsfile`.
+The pipeline is defined in the root-level Jenkinsfile.
 
 ### Pipeline stages
 
-1. **Checkout:** Jenkins checks out the configured Git repository and captures the full and short Git commit hashes.
-2. **Verify tools:** Checks Docker and Git availability on the Jenkins agent.
-3. **SonarQube Analysis:** Runs SonarScanner and sends source analysis results to SonarQube.
-4. **Quality Gate:** Waits for the SonarQube Quality Gate result. The pipeline is aborted if the gate fails.
-5. **Build images:** Builds backend and frontend images. Each image is tagged with the Jenkins build number and the short Git commit hash.
-6. **Trivy Scan:** Scans both images for critical operating-system package vulnerabilities. A critical OS finding fails the pipeline. Backend library vulnerabilities are exported as a JSON report for review.
-7. **Push to Docker Hub:** Authenticates using the Jenkins credential `dockerhub-credentials` and pushes both image tags.
-8. **Post-build:** Logs out of Docker Hub and archives available Trivy JSON reports.
+1. **Checkout:** checks out application source and captures full/short Git commit identifiers.
+2. **Verify tools:** checks Docker and Git availability.
+3. **SonarQube Analysis:** runs SonarScanner and publishes source analysis.
+4. **Quality Gate:** waits for the SonarQube result and aborts the pipeline if the gate fails.
+5. **Build images:** builds backend and frontend images tagged with Jenkins build number and short Git commit.
+6. **Trivy Scan:** scans images for critical operating-system package vulnerabilities. Critical OS findings fail the pipeline. Backend library findings are exported as JSON under a non-blocking policy.
+7. **Push to Docker Hub:** authenticates using a Jenkins credential and publishes both image tags.
+8. **Update GitOps Repository:** checks out the GitOps repository, updates backend/frontend image tags, checks the diff, commits, and pushes to main.
+9. **Post-build:** logs out of Docker Hub and archives available Trivy JSON reports.
 
-**Published image names**
-- `abusufiyan70/chatapp-backend:<build-number-or-commit>`
-- `abusufiyan70/chatapp-frontend:<build-number-or-commit>`
+Image names:
+- abusufiyan70/chatapp-backend:<build-number-or-short-commit>
+- abusufiyan70/chatapp-frontend:<build-number-or-short-commit>
 
-An example Kubernetes image tag used in the current deployment is `cf77b5f`, the short Git commit tag. Jenkins also publishes a build-number tag.
+Jenkins uses stored credentials for Docker Hub and GitOps access; credentials are not embedded in the Jenkinsfile. The pipeline retains the latest ten builds.
 
-### CI quality and security notes
+**Quality/security scope:** SonarQube Quality Gate is enforced. Trivy's critical OS scan is blocking; backend library findings are archived for review and are not currently a blocking gate. A complete automated test suite with coverage output is not currently claimed.
 
-- SonarQube analysis and the Quality Gate are part of the pipeline.
-- A suitable automated test suite with coverage output is not currently available, so a coverage threshold is not claimed as passing or enforced.
-- Trivy's critical operating-system vulnerability scan is a pipeline gate.
-- Backend library vulnerability results are archived for review rather than configured as a failing gate.
+### CI host
 
-## Containerization and Local Deployment
+Jenkins and SonarQube run as containers on a separate EC2 instance. Jenkins, SonarQube, and PostgreSQL are connected through the private Docker bridge network ci-network. Jenkins uses a persistent named volume for /var/jenkins_home and has Docker socket access for image builds.
 
-The project has separate Dockerfiles for the backend and frontend.
+Jenkins was assigned static address 172.19.0.10 on the private Docker network, and the SonarQube webhook allowlist was adjusted. An EC2 Stop/Start recovery test was performed: Docker restarted the CI containers, PostgreSQL returned healthy, and a subsequent pipeline succeeded.
+
+## 6. Containerization and local deployment
+
+Separate Dockerfiles are maintained for the backend and frontend.
 
 ### Backend image
-
-- Uses a Node.js Alpine base image.
-- Installs dependencies with `npm ci`.
-- Copies backend application files.
-- Exposes port `5001`.
-- Starts the application with `npm start`.
+- Node.js Alpine base image.
+- Installs locked dependencies with npm ci.
+- Copies backend source.
+- Exposes port 5001.
+- Starts with npm start.
 
 ### Frontend image
-
 Uses a multi-stage build:
-1. A Node.js Alpine build stage installs dependencies and runs the Vite production build.
-2. A lightweight Nginx Alpine runtime stage serves the generated `dist` files.
-3. The Nginx configuration is copied into the image.
-
-This keeps the frontend runtime image separate from the Node.js build environment.
+1. Node.js Alpine installs dependencies and runs the Vite production build.
+2. NGINX Alpine serves the generated dist directory.
+3. The project's NGINX configuration is copied into the runtime image.
 
 ### Docker Compose
 
-Docker Compose runs three services:
-- `mongo`: MongoDB 8 with a named persistent volume and a database healthcheck.
-- `backend`: Express/Socket.IO application on port 5001, dependent on MongoDB health.
-- `frontend`: Nginx/React application exposed locally on port 8081, dependent on backend health.
+| Service | Purpose | Local port |
+|---|---|---:|
+| mongo | MongoDB with named persistent volume and health check | Not published |
+| backend | Express / Socket.IO API | 5001 |
+| frontend | NGINX serving React and proxying API traffic | 8081 → 80 |
 
-MongoDB is not published as a host port in the Compose configuration. The backend and frontend are connected through the Compose network.
+Compose includes MongoDB and backend health checks and starts dependent services in health-aware order.
 
-## AWS and Kubernetes Infrastructure
+## 7. Kubernetes on AWS
 
-### AWS environment
+### Cluster platform
 
 | Component | Configuration |
 |---|---|
-| Region | `ap-south-1` |
-| VPC | `chatapp-vpc` — `172.31.0.0/16` |
-| Subnet | `chatapp-subnet-1` — `172.31.32.0/20` |
-| Availability Zone | `ap-south-1a` |
-| Security group | `k8s-nodes-sg` |
-| Control-plane node | `k8s-control-plane` — private IP `172.31.41.228` |
-| Worker node | `k8s-worker-1` — private IP `172.31.34.18` |
-| Instance size | `t3.medium` nodes |
-| Operating system | Ubuntu 26.04.1 |
-| Container runtime | containerd 2.2.2 |
+| Bootstrap | kubeadm |
 | Kubernetes | v1.37.4 |
-| Pod networking | Calico v3.33.1 |
+| Container runtime | containerd 2.2.2 |
+| CNI | Calico v3.33.1 |
+| Calico mode | VXLAN Always |
+| Nodes | 1 control-plane + 1 worker |
+| Application namespace | chatapp |
+| Monitoring namespace | monitoring |
+| Ingress class | chatapp-nginx |
 
-The cluster was created with kubeadm. Calico provides pod networking. Its IP pool uses VXLAN mode `Always`, selected after cross-node service/DNS communication problems with the earlier setting.
+### Application workloads
 
-### Kubernetes deployment model
+| Workload | Last recorded image/component | Desired replicas | Service port |
+|---|---|---:|---:|
+| Frontend | abusufiyan70/chatapp-frontend:8aa4631 | 2 | 80 |
+| Backend | abusufiyan70/chatapp-backend:8aa4631 | 1 | 5001 |
+| MongoDB | MongoDB image pinned by digest | 1 | 27017 |
 
-- Namespace: `chatapp`
-- MongoDB: one replica, persistent storage, internal ClusterIP service.
-- Backend: one replica, internal ClusterIP service on port 5001.
-- Frontend: two replicas, internal ClusterIP service on port 80.
-- Configuration is separated into ConfigMaps and Kubernetes Secrets.
-- Health probes are configured for application workloads.
+The image tags above are from the last recorded successful Jenkins-to-GitOps deployment and may change after later builds.
 
-The cluster is a small learning environment, not a highly available production cluster. The control plane and worker are separate EC2 nodes, but there is only one of each.
+### Kubernetes practices
 
-## Jenkins CI Host Reliability
+- Native Kubernetes YAML is used for the application workloads.
+- Deployments and ClusterIP Services provide workload management and service discovery.
+- ConfigMaps provide non-sensitive configuration.
+- Kubernetes Secrets provide sensitive application/database values.
+- CPU and memory requests/limits are configured.
+- Liveness and readiness probes are configured; backend readiness checks database connectivity.
+- MongoDB is not exposed through a public Service.
+- Argo CD manages the selected application manifests from Git.
 
-Jenkins and SonarQube run on a separate AWS EC2 instance from the Kubernetes nodes. Jenkins, SonarQube, and PostgreSQL run as Docker containers on the external Docker bridge network `ci-network` (`172.19.0.0/16`, gateway `172.19.0.1`). The Compose-managed Jenkins service uses the persistent named volume `jenkins_jenkins-data` for `/var/jenkins_home` and mounts the host Docker socket for image builds.
+### MongoDB storage
 
-### Container restart and recovery
+MongoDB uses a worker-local PersistentVolume:
+- StorageClass: chatapp-local
+- PV: chatapp-pv, capacity 5 GiB, ReadWriteOnce, Retain
+- PVC: mongo-pvc
+- Local worker path: /mnt/chatapp-mongodb
+- Node affinity: worker node
 
-- Jenkins, SonarQube, and PostgreSQL use Docker restart policy `unless-stopped`.
-- An EC2 Stop/Start recovery test confirmed that all three containers restarted automatically; PostgreSQL returned to healthy state.
-- The instance's automatically assigned public IPv4 address changed after Stop/Start. Use the current address shown by EC2 rather than assuming the previous public IP remains valid.
-- The Jenkins-to-SonarQube webhook uses the Docker-network service name `jenkins`, not the EC2 public IP.
+The Retain policy is not a backup. Data remains dependent on the worker node and its storage; a separate backup/restore procedure is required.
 
-### Stable Jenkins container address
+### Ingress and public access
 
-The Jenkins Compose service is configured with the static address `172.19.0.10` on `ci-network`. SonarQube's `sonar.validateWebhooks.allowedAddresses` setting permits this Jenkins container address. Jenkins was recreated with the Compose configuration while retaining its existing named data volume; SonarQube and PostgreSQL were left running. The Jenkins static address was verified after recreation, and the webhook and a complete pipeline run succeeded.
+F5 NGINX Ingress Controller was installed using Helm. It watches the chatapp namespace and uses ingress class chatapp-nginx.
 
-If the Docker network subnet or Compose network is deliberately changed in the future, review the static address and SonarQube allowlist together. Do not expose the Docker bridge network publicly.
+| Protocol | NodePort |
+|---|---:|
+| HTTP | 30080 |
+| HTTPS listener | 30443 |
 
-### Recovery validation
+Ingress routing:
 
-After the EC2 Stop/Start test, Jenkins and SonarQube web interfaces were accessible through the instance's current public IP. A subsequent pipeline completed successfully, including SonarQube analysis and Quality Gate, Trivy critical OS scans, and Docker Hub image publishing. Another successful pipeline run was completed after assigning Jenkins `172.19.0.10` and updating the SonarQube webhook allowlist.
+| Path | Service | Port |
+|---|---|---:|
+| / | chatapp-frontend | 80 |
+| /api | chatapp-backend | 5001 |
+| /socket.io | chatapp-backend | 5001 |
 
-## Kubernetes Workloads
+Socket.IO/WebSocket proxy configuration and extended proxy timeouts are included.
 
-| Workload | Image / component | Replicas | Service / port |
-|---|---|---:|---|
-| Frontend | `abusufiyan70/chatapp-frontend:cf77b5f` | 2 | `chatapp-frontend:80` |
-| Backend | `abusufiyan70/chatapp-backend:cf77b5f` | 1 | `chatapp-backend:5001` |
-| MongoDB | MongoDB image pinned by digest | 1 | `mongo:27017` |
+The Dynu hostname mychatapp.mywire.org provides the public demo name. A worker-side script and systemd timer update the DNS record to follow the worker's changing public IPv4 address. The update credential is stored on the worker and must not be committed to Git.
 
-### MongoDB persistence
+## 8. GitOps continuous delivery — Argo CD
 
-MongoDB uses a PersistentVolume and PersistentVolumeClaim backed by local storage on the worker node:
-- StorageClass: `chatapp-local`
-- PV: `chatapp-pv`, 5 GiB, ReadWriteOnce, Retain
-- PVC: `mongo-pvc`
-- Local path on worker: `/mnt/chatapp-mongodb`
-- Node affinity: `k8s-worker-1`
+Kubernetes application manifests are maintained separately in [Abusufiyan01/chatapp-gitops](https://github.com/Abusufiyan01/chatapp-gitops).
 
-The PV's Retain policy helps avoid automatic deletion of the underlying data when the claim is released. It is **not a backup**: data remains dependent on the worker node and its disk.
+| Repository | Responsibility |
+|---|---|
+| full-stack_chatApp (this repository) | Application source, Dockerfiles, NGINX config, Docker Compose, Jenkinsfile, CI, main project documentation |
+| chatapp-gitops | Kubernetes Deployments, Services, ConfigMaps, MongoDB resources, Ingress, Argo CD Application, deployment documentation |
 
-### Backend configuration and health
+### Argo CD configuration
+- Application: chatapp
+- Source: GitOps repository, branch main, repository root with an explicit manifest include list
+- Destination namespace: chatapp
+- Automated sync: enabled
+- Self-heal: enabled
+- Pruning: disabled intentionally
 
-- Backend listens on port 5001.
-- `PORT` and `NODE_ENV` are supplied through a ConfigMap.
-- `MONGODB_URI` and `JWT_SECRET` are supplied through a Kubernetes Secret.
-- Readiness checks require the database status to be connected.
-- The `/health` endpoint is used for health monitoring.
+### Verified Jenkins → GitOps → Argo CD flow
 
-### Frontend and Nginx routing
+1. Jenkins built and scanned frontend/backend images.
+2. Jenkins pushed images to Docker Hub.
+3. Jenkins updated both image tags in the GitOps repository.
+4. Jenkins committed and pushed the GitOps change.
+5. Argo CD detected the Git revision and synchronized the application.
+6. Argo CD reported chatapp as Synced and Healthy.
+7. Kubernetes reported backend 1/1, frontend 2/2, and MongoDB 1/1 available at the recorded check.
+8. The user confirmed the deployed application was working.
 
-The Nginx configuration is baked into the frontend image:
-- `/` serves React static files and falls back to `index.html` for client-side routes.
-- `/api` proxies requests to `chatapp-backend:5001`.
-- `/socket.io` proxies Socket.IO traffic and forwards WebSocket upgrade headers.
+The last recorded Deployment image tag was 8aa4631.
 
-The frontend has two replicas. The backend currently has one replica because the application's Socket.IO state is in memory; scaling the backend safely would require a shared Socket.IO adapter and an appropriate session/traffic design.
+**Scope distinction:** Jenkins-to-GitOps image promotion and Argo CD reconciliation have been tested. Automatic Jenkins triggering from every GitHub source push is a separate behaviour and should not be claimed until webhook/trigger behaviour is independently verified. A controlled rollback demonstration is also pending.
 
-## GitOps and Continuous Delivery — Next Phase
+## 9. Monitoring, dashboards, and alerting
 
-The Kubernetes manifests are maintained separately from the application source in the [ChatApp GitOps repository](https://github.com/Abusufiyan01/chatapp-gitops).
+The monitoring stack was deployed in namespace monitoring using prometheus-community/kube-prometheus-stack Helm chart version 96.13.1.
 
-The intended responsibility split is:
-- **This repository:** application source, Dockerfiles, Nginx configuration, Docker Compose, Jenkinsfile, CI and project-wide documentation.
-- **GitOps repository:** Kubernetes namespace, Deployments, Services, ConfigMaps, Secret examples, storage resources, and Argo CD application configuration when added.
+| Component | Role | Recorded state |
+|---|---|---|
+| Prometheus | Scrapes/stores time-series metrics | Deployed |
+| Grafana | Dashboards and metric exploration | Deployed and accessed |
+| Alertmanager | Groups/routes alerts | Reconciled and available |
+| Prometheus Operator | Manages Prometheus/Alertmanager resources | Deployed |
+| kube-state-metrics | Kubernetes object/state metrics | Deployed |
+| node-exporter | Node operating-system metrics | Deployed |
 
-The next delivery milestone is to install Argo CD, connect it to the GitOps repository, and automate image-tag updates after Jenkins successfully publishes an image. Argo CD will then reconcile the cluster with the manifests stored in Git.
+Metrics Server is installed separately for Kubernetes resource metrics; it is not a replacement for Prometheus.
 
-## Security and Reliability Practices
+### Metrics and dashboards validated
 
-Implemented:
-- Secrets are supplied through environment configuration or Kubernetes Secrets rather than baked into application images.
-- Local `.env` files are excluded from version control.
-- Dockerfiles use `.dockerignore` to keep environment files out of image build contexts.
-- Jenkins uses a stored credential for Docker Hub authentication.
+Provisioned Kubernetes and Node Exporter dashboards are available in Grafana. Prometheus queries checked during setup included:
+- up — scrape target status.
+- kube_node_info — Kubernetes node information.
+- node_memory_MemAvailable_bytes — available node memory.
+- CPU utilization derived from node_cpu_seconds_total.
+- Grafana scrape target status.
+
+Grafana initially experienced a memory-related readiness/restart issue. Its memory limit was increased to 768Mi, after which the replacement pod became Ready.
+
+### Custom alert rules
+
+Six custom Prometheus alert rules were accepted by the Prometheus Operator:
+
+| Alert | Detection | Severity |
+|---|---|---|
+| ChatAppDeploymentReplicasMismatch | Available ChatApp replicas below desired replicas | Warning |
+| ChatAppContainerRestart | Increase in ChatApp container restart count | Warning |
+| ChatAppCrashLooping | ChatApp container waiting in CrashLoopBackOff | Critical |
+| NodeHighCPU | Node CPU utilization above 80% | Warning |
+| NodeHighMemory | Node memory usage above 85% | Warning |
+| NodeDiskSpaceLow | Root filesystem available space below 10% | Critical |
+
+### Telegram integration
+
+Alertmanager sends routed alerts to a Telegram bot.
+- The bot token is stored in Kubernetes Secret telegram-bot-token in namespace monitoring.
+- The token is not stored in Git or this documentation.
+- The chart's Watchdog route is directed to a defined null receiver to suppress that notification.
+- Alertmanager was verified with READY=1, RECONCILED=True, and AVAILABLE=True.
+- A temporary TelegramNotificationTest alert fired and Telegram delivery was confirmed by the user.
+
+This verifies the notification path, not every possible failure scenario. Controlled workload-failure tests and alert tuning remain planned.
+
+### Monitoring limitations
+
+This is a learning environment, not a production-grade monitoring platform:
+- Prometheus uses one replica and emptyDir storage.
+- Prometheus retention is 2 days with a 2GB retention-size cap; data is ephemeral across pod recreation/replacement.
+- Grafana persistence is disabled.
+- Alertmanager uses one replica.
+- No durable monitoring backup or high-availability configuration is claimed.
+- Some kubeadm control-plane component and kube-proxy scrape targets were previously down due to connection refusal. They were not modified during Telegram integration and remain a follow-up investigation.
+
+## 10. Security and reliability
+
+### Implemented
+- Secrets are supplied through runtime environment configuration or Kubernetes Secrets, not baked into images.
+- Local .env files are excluded from version control; Docker build contexts use .dockerignore.
+- Jenkins uses stored credentials for Docker Hub and GitOps access.
 - SonarQube Quality Gate is enforced in CI.
 - Trivy critical OS vulnerability findings fail the image scan stage.
-- MongoDB is not exposed as a public application endpoint in the local Compose setup or Kubernetes ClusterIP configuration.
+- MongoDB is internal and not exposed through a public Service.
 - Kubernetes workloads have resource requests/limits and health probes.
-- MongoDB runs with a persistent volume.
+- MongoDB uses a PersistentVolume/PersistentVolumeClaim.
+- Argo CD automated sync and self-healing are enabled for selected application manifests.
+- Telegram bot token is stored in a Kubernetes Secret and excluded from Git.
 
-Known limitations and follow-up hardening:
-- Kubernetes Secret values are base64-encoded by default, not automatically encrypted at rest. Cluster-level encryption and RBAC hardening remain security tasks.
-- MongoDB local PV storage is tied to the worker node and requires a separate backup/restore plan.
-- The cluster is not highly available.
-- The current backend is one replica because Socket.IO uses in-memory state.
-- Security-group access should be restricted to trusted source IPs and only required ports.
-- External Ingress is exposed through worker NodePort TCP 30080 over HTTP; TLS is not configured. The current demo endpoint is publicly reachable, so do not use real or sensitive credentials. Restrict the security-group source CIDR when practical; this is not a production security baseline.
-- Cloudinary profile-picture uploads are intentionally not configured: the application supports Cloudinary, but credentials were not added to the Kubernetes Secret. Profile-picture upload therefore remains unavailable in the deployed environment and is outside the DevOps project's current scope.
+### Known limitations
+1. **No high availability:** one control-plane and one worker; small single-instance CI/monitoring services.
+2. **MongoDB storage dependency:** worker-local storage means worker/disk loss can cause data loss. Retain is not backup.
+3. **Backup/restore not yet verified:** a tested MongoDB recovery procedure remains planned.
+4. **Backend scaling:** backend is one replica. Socket.IO state is in memory; safe scaling needs a shared adapter/session and traffic design.
+5. **HTTP-only demo:** public access is HTTP on NodePort 30080; TLS is not configured for the demo.
+6. **Kubernetes Secrets:** base64 encoding alone is not encryption at rest. RBAC and cluster-level encryption hardening remain.
+7. **Cloudinary:** source code supports Cloudinary, but credentials were not configured in Kubernetes. Profile-picture upload is not claimed as working in the deployed environment.
+8. **Trivy policy:** critical OS findings block the build; library findings are archived for review under a non-blocking policy.
+9. **Test coverage:** a coverage-producing automated test suite is not currently claimed.
+10. **Monitoring durability:** Prometheus storage is ephemeral, Grafana persistence is disabled, and Alertmanager has one replica.
+11. **Network exposure:** administrative interfaces should be restricted to trusted source IPs. Do not use sensitive credentials on the public demo.
+12. **Scrape gaps:** some kubeadm control-plane and kube-proxy targets were previously down and remain to be investigated.
 
-## Validation and Current Results
+## 11. Verified milestones and evidence
 
-The following have been completed and observed during project work:
-- Docker Compose application startup and container healthchecks.
-- Jenkins CI execution with SonarQube Quality Gate passing (Build #43).
-- Trivy image scanning and Docker Hub publishing in the pipeline.
-- Kubernetes cluster nodes reaching Ready state.
-- MongoDB PV/PVC binding and MongoDB authentication.
-- Backend health endpoint returning HTTP 200 with database status `connected`.
-- Frontend Deployment reaching 2/2 ready replicas and the frontend Service receiving pod endpoints.
-- Browser access to the application through a local port-forward and SSH tunnel.
-- F5 NGINX Ingress installed with Helm; the IngressClass and application Ingress route `/`, `/api`, and `/socket.io` to the frontend and backend services. The app was accessed through a local Windows hosts-file entry and SSH tunnel to the worker NodePort; the worker NodePort returned HTTP 200.
-- Two users successfully registering/logging in and exchanging real-time messages, validating the frontend, backend, Nginx proxy, and Socket.IO path.
-- Jenkins EC2 Stop/Start recovery: Docker automatically restarted Jenkins, SonarQube, and PostgreSQL; PostgreSQL became healthy; the web interfaces and webhook were verified; a complete pipeline succeeded.
-- Jenkins was subsequently assigned static Docker-network IP `172.19.0.10`; the SonarQube webhook allowlist was updated and another complete pipeline succeeded.
+### Application and container foundation
+- Built separate frontend and backend Docker images.
+- Ran MongoDB, backend, and frontend with Docker Compose.
+- Configured Compose health checks and persistent MongoDB volume.
+- Configured NGINX to serve the frontend and proxy API/Socket.IO requests.
 
-Cloudinary-based profile-picture upload is not part of the current project validation because external Cloudinary credentials were intentionally left out of scope.
+### Jenkins, SonarQube, Trivy, Docker Hub
+- Configured Jenkins checkout, tool verification, SonarQube analysis, Quality Gate, image build, Trivy scan, and Docker Hub publishing.
+- SonarQube Quality Gate returned OK in a successful pipeline run (Build #43 was a previously recorded successful run).
+- Trivy critical OS scan gate passed in the successful pipeline run.
+- Images were pushed with build and short-commit tags.
+- Jenkins CI host recovered through an EC2 Stop/Start test; containers restarted and a subsequent pipeline succeeded.
 
-## Repository Structure
+### Kubernetes and application deployment
+- Created kubeadm cluster on AWS EC2 with Calico networking.
+- Deployed MongoDB, backend, and frontend in namespace chatapp.
+- Configured MongoDB persistent storage, ConfigMaps, Secrets, Services, probes, and resource requests/limits.
+- Installed F5 NGINX Ingress Controller with Helm.
+- Validated browser access and application functionality, including login and real-time chat.
 
-```text
-.
+### GitOps delivery
+- Added Jenkins GitOps image-update stage.
+- Verified Jenkins committed and pushed updated backend/frontend image tags.
+- Verified Argo CD synchronization and healthy application status.
+- Verified image tag 8aa4631 in both Deployments at the recorded successful run.
+- Verified backend 1/1, frontend 2/2, MongoDB 1/1 available.
+
+### Monitoring and alerting
+- Deployed Prometheus, Grafana, Alertmanager, Prometheus Operator, kube-state-metrics, and node-exporter.
+- Validated node/Kubernetes metrics and provisioned dashboards.
+- Created six custom alert rules and verified Prometheus Operator acceptance.
+- Corrected Alertmanager configuration and verified reconciliation.
+- Fired a temporary test alert and confirmed Telegram notification delivery.
+
+## 12. Roadmap
+
+| Priority | Remaining task | Goal |
+|---:|---|---|
+| 1 | Controlled ChatApp failure exercise | Observe Kubernetes recovery, Prometheus alert state, and Telegram notification |
+| 2 | Alert tuning | Review false positives and recovery notifications |
+| 3 | Source-push trigger verification | Inspect GitHub webhook/Jenkins trigger and test automatic build |
+| 4 | Controlled rollback | Revert a GitOps image change and verify Argo CD restores previous version |
+| 5 | Investigate scrape gaps | Review kubeadm control-plane and kube-proxy targets carefully |
+| 6 | MongoDB backup/restore | Implement and test database recovery |
+| 7 | Terraform | Plan/import existing AWS resources carefully before managing them as code |
+| 8 | Security/reliability review | Review RBAC, Secrets, security groups, probes, resources, and recovery |
+| 9 | Portfolio evidence | Capture safe architecture diagrams, screenshots, pipeline evidence, and demo walkthrough |
+
+The project should remain labelled **in progress** until remaining milestones are implemented and verified.
+
+## 13. Repository structure
+
+### Application and CI repository (this repository)
+
+~~~text
+full-stack_chatApp/
 ├── backend/
 │   ├── Dockerfile
 │   ├── .dockerignore
@@ -421,103 +475,121 @@ Cloudinary-based profile-picture upload is not part of the current project valid
 │   ├── nginx.conf
 │   ├── .dockerignore
 │   └── src/
+├── jenkins/
+│   ├── Dockerfile
+│   └── docker-compose.yml
+├── sonarqube/
+│   └── docker-compose.yml
 ├── docker-compose.yml
 ├── Jenkinsfile
+├── sonar-project.properties
 ├── .env.example
+├── .gitignore
 ├── LICENSE
 └── README.md
-```
+~~~
 
-The application source folders contain the existing frontend and backend code. The DevOps-specific implementation in this repository includes the Dockerfiles, Nginx reverse-proxy configuration, Compose orchestration, Jenkins pipeline, and project documentation.
+### GitOps repository
 
-## Run the Application Locally
+The [chatapp-gitops repository](https://github.com/Abusufiyan01/chatapp-gitops) contains:
+- backend/ — backend Deployment, Service, and ConfigMap.
+- frontend/ — frontend Deployment and Service.
+- mongodb/ — MongoDB Deployment, Service, storage class, PV/PVC, and safe example configuration.
+- ingress/ — ChatApp Ingress resources.
+- nginx-ingress/ — F5 NGINX Ingress Helm values.
+- argocd/ and platform/argocd/ — Argo CD Application and supporting configuration.
+- PROJECT-STATUS.md, MANUAL-CHANGES.md, DECISION-LOG.md, and CLAUDE-PROJECT-HANDOFF.md — detailed project records and handoff notes.
+
+## 14. Run the application locally
 
 ### Prerequisites
-
+- Git
 - Docker Desktop or Docker Engine
 - Docker Compose v2
-- Git
 
-### Start
+### Clone and start
 
-```bash
+~~~bash
 git clone https://github.com/Abusufiyan01/full-stack_chatApp.git
 cd full-stack_chatApp
-```
+~~~
 
-Create a local environment file from the template:
+Create .env from the template:
 
-```bash
+~~~bash
 cp .env.example .env
-# PowerShell:
+~~~
+
+On Windows PowerShell:
+
+~~~powershell
 Copy-Item .env.example .env
-```
+~~~
 
-Edit `.env` with your own values, then build and start the services:
+Edit .env with your own values. Never commit the real file.
 
-```bash
+~~~bash
 docker compose up -d --build
 docker compose ps
-```
+~~~
 
 Open **http://localhost:8081**.
 
 Useful commands:
 
-```bash
+~~~bash
 docker compose logs backend
 docker compose logs frontend
 docker compose logs mongo
 docker compose down
-```
+~~~
 
-`docker compose down` removes the containers and network but keeps the named MongoDB volume. Do not use `docker compose down -v` unless you intend to delete the database volume.
+docker compose down removes containers and network but retains the named MongoDB volume. Do not use docker compose down -v unless you intend to delete the database volume.
 
-## Configuration and Secrets
+## 15. Configuration and secret handling
 
-Use `.env.example` as the local configuration template. Do not commit the real `.env` file or paste secret values into issues or documentation.
+- Use .env.example as the local configuration template.
+- Do not commit .env, passwords, JWT secrets, Docker Hub credentials, GitHub credentials, Telegram bot tokens, or Dynu update credentials.
+- Kubernetes runtime secrets are created outside Git-tracked example files.
+- Telegram bot token is stored in Kubernetes Secret telegram-bot-token in namespace monitoring.
+- Never paste secrets into public issues, screenshots, logs, README files, or interview material.
+- Example files are templates only and do not contain working credentials.
 
-The application configuration includes MongoDB root credentials, the backend MongoDB connection string, and the JWT signing secret. The backend source also supports Cloudinary environment variables for image uploads, but Cloudinary integration is currently outside this project's deployment scope.
+## 16. Design decisions
 
-Kubernetes runtime values are managed separately using ConfigMaps and Secrets in the GitOps deployment. Only example secret files belong in Git; actual secret values must remain outside version control.
+- **kubeadm instead of managed Kubernetes:** provides hands-on cluster administration and avoids managed control-plane charges.
+- **AWS EC2:** provides cloud-hosted Linux nodes for Kubernetes and CI services.
+- **Native YAML for ChatApp:** makes Deployments, Services, storage, probes, and configuration explicit. Helm is used for third-party components such as NGINX Ingress and the monitoring stack.
+- **Separate GitOps repository:** separates application source/CI from Kubernetes desired state.
+- **Argo CD self-heal enabled, prune disabled:** demonstrates reconciliation while reducing automatic resource deletion risk.
+- **NodePort instead of a paid cloud load balancer:** keeps demo infrastructure cost-conscious.
+- **Dynu dynamic DNS:** provides a stable hostname when the worker's public IPv4 changes.
+- **Single backend replica:** avoids unsafe scaling of the current in-memory Socket.IO design.
+- **Ephemeral monitoring storage:** chosen for learning/cost constraints; not a durable monitoring design.
+- **No TLS or External Secrets completion claim:** these are not part of the demonstrated project scope.
+- **No Cloudinary deployment claim:** Cloudinary is not configured in the Kubernetes runtime.
 
-## Design Decisions and Scope
+## 17. Project documentation and links
 
-- **kubeadm on EC2 instead of managed Kubernetes:** provides hands-on cluster administration while avoiding managed-cluster control-plane charges.
-- **Native Kubernetes YAML for the application:** used for direct learning of Deployments, Services, storage, configuration, and probes. Helm is used to install third-party infrastructure components such as the F5 NGINX Ingress Controller; Kustomize is not part of the current scope.
-- **No paid AWS Load Balancer dependency:** the planned ingress access method must avoid automatically provisioning a paid AWS load balancer.
-- **Dynu Dynamic DNS:** a free Dynu hostname provides a stable name for the worker's changing public IPv4 address. A root-protected curl configuration and update script on the worker are run by a systemd timer every five minutes. The update credential is stored only on the worker and must never be committed to Git.
-- **No cert-manager in the initial scope:** TLS can be revisited once a suitable domain/certificate approach is selected.
-- **No Gitleaks in the current pipeline scope:** secret scanning can be added as a later enhancement.
-- **No Cloudinary dependency:** profile-picture upload is not required to demonstrate the DevOps delivery workflow.
-- **No automated coverage claim:** a coverage-producing test suite is not currently available, so the SonarQube coverage threshold is not treated as achieved.
+| Resource | Link |
+|---|---|
+| Main application + DevOps repository | [full-stack_chatApp](https://github.com/Abusufiyan01/full-stack_chatApp) |
+| Kubernetes manifests + GitOps repository | [chatapp-gitops](https://github.com/Abusufiyan01/chatapp-gitops) |
+| Current GitOps project status | [PROJECT-STATUS.md](https://github.com/Abusufiyan01/chatapp-gitops/blob/main/PROJECT-STATUS.md) |
+| Manual implementation notes | [MANUAL-CHANGES.md](https://github.com/Abusufiyan01/chatapp-gitops/blob/main/MANUAL-CHANGES.md) |
+| Decision log | [DECISION-LOG.md](https://github.com/Abusufiyan01/chatapp-gitops/blob/main/DECISION-LOG.md) |
+| Project handoff | [CLAUDE-PROJECT-HANDOFF.md](https://github.com/Abusufiyan01/chatapp-gitops/blob/main/CLAUDE-PROJECT-HANDOFF.md) |
+| Docker Hub account | [abusufiyan70](https://hub.docker.com/u/abusufiyan70) |
+| Public demo | [mychatapp.mywire.org:30080](http://mychatapp.mywire.org:30080) |
 
-## Roadmap
+## 18. Credits and license
 
-| Phase | Work | Status |
-|---|---|---|
-| 1 | Source repository and application review | Completed |
-| 2 | Dockerfiles, image builds, Docker Hub | Completed |
-| 3 | Docker Compose, networking, persistence, healthchecks | Completed |
-| 4 | Jenkins CI pipeline | Completed |
-| 5 | SonarQube analysis, Quality Gate, Trivy scanning | Implemented |
-| 6 | AWS EC2 infrastructure and kubeadm cluster | Implemented manually |
-| 7 | Kubernetes MongoDB, backend, frontend deployment | Implemented and application tested |
-| 8 | F5 NGINX Ingress Controller and controlled application access | Completed and tested |
-| 9 | Argo CD and GitOps continuous delivery | Next |
-| 10 | Jenkins-to-GitOps image tag automation | Planned |
-| 11 | Prometheus, Grafana, metrics and dashboards | Planned |
-| 12 | Terraform infrastructure automation | Planned |
-| 13 | Backup/restore, security hardening, rollback and final project audit | Planned |
+The original chat application source is based on [iemafzalhassan/full-stack_chatApp](https://github.com/iemafzalhassan/full-stack_chatApp). The original project license is included in this repository.
 
-## Related Repository
+The DevOps implementation documented here covers containerization, CI pipeline, cloud infrastructure, Kubernetes deployment, GitOps delivery, monitoring, alerting, and operational work carried out around that application.
 
-### Kubernetes deployment manifests
+See LICENSE for license details.
 
-The [ChatApp GitOps repository](https://github.com/Abusufiyan01/chatapp-gitops) is a supporting repository for Kubernetes deployment configuration. It is intentionally not the main project presentation page. Use it when reviewing the Kubernetes YAML, storage configuration, and deployment-specific notes.
+---
 
-## Credits and License
-
-The original chat application source is based on [iemafzalhassan/full-stack_chatApp](https://github.com/iemafzalhassan/full-stack_chatApp) and is used under the license included in this repository. The DevOps implementation and infrastructure work are documented here.
-
-See [LICENSE](LICENSE) for license details.
+**Project statement:** This is an actively developed, hands-on DevOps portfolio project. Achievements are based on implemented configurations and observed tests; remaining work and limitations are stated openly rather than presented as completed production capabilities.
